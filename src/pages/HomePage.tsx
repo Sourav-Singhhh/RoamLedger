@@ -4,6 +4,7 @@ import {
   ArrowRight,
   CalendarDays,
   Compass,
+  FileText,
   Luggage,
   Plus,
   PlusCircle,
@@ -32,6 +33,7 @@ interface HomePageProps {
   onNavigate: (page: PageId) => void;
   onOpenSeason: (season: SeasonTag) => void;
   onOpenAddExpenseQuick: () => void;
+  onOpenTripSummary: () => void;
 }
 
 export const HomePage: React.FC<HomePageProps> = ({
@@ -45,6 +47,7 @@ export const HomePage: React.FC<HomePageProps> = ({
   onNavigate,
   onOpenSeason,
   onOpenAddExpenseQuick,
+  onOpenTripSummary,
 }) => {
   const showEmpty = emptyPreview || trips.length === 0;
   const activeStats = activeTrip ? computeTripStats(activeTrip) : null;
@@ -141,6 +144,14 @@ export const HomePage: React.FC<HomePageProps> = ({
                   </h2>
                 </div>
                 <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={onOpenTripSummary}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold cursor-pointer"
+                  >
+                    <FileText className="w-3.5 h-3.5 text-[#2DD4BF]" />
+                    Trip Summary
+                  </button>
                   <button
                     type="button"
                     onClick={() => onNavigate('itinerary')}

@@ -125,3 +125,9 @@ export interface ChatMessage {
   timestamp: string;
   actions?: ChatActionChip[];
 }
+
+export interface DemoUser {
+  signedIn: boolean;
+  name: string;
+  email: string;
+}

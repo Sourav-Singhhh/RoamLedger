@@ -1,8 +1,9 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { CheckCircle2, X } from 'lucide-react';
 import { INITIAL_TRIPS } from './data/sampleTravelData';
 import type {
   ActivityItem,
+  DemoUser,
   Destination,
   ExpenseCategory,
   ExpenseItem,
@@ -16,8 +17,10 @@ import { TopNav } from './components/TopNav';
 import {
   ConfirmDeleteModal,
   CreateTripModal,
+  DemoAuthModal,
   HelpGuideModal,
 } from './components/SharedModals';
+import { TripSummaryModal } from './components/TripSummaryModal';
 import { HomePage } from './pages/HomePage';
 import { DestinationsPage } from './pages/DestinationsPage';
 import { ItineraryPage } from './pages/ItineraryPage';
@@ -25,10 +28,58 @@ import { BudgetPage } from './pages/BudgetPage';
 import { OutfitsPage } from './pages/OutfitsPage';
 import { AssistantPage } from './pages/AssistantPage';
 
+const LS_TRIPS_KEY = 'roamledger_trips_v1';
+const LS_SELECTED_TRIP_KEY = 'roamledger_selected_trip_v1';
+const LS_USER_KEY = 'roamledger_user_v1';
+
+const DEFAULT_DEMO_USER: DemoUser = {
+  signedIn: true,
+  name: 'Demo Traveler',
+  email: 'demo@roamledger.app',
+};
+
+function loadInitialTrips(): Trip[] {
+  try {
+    const raw = window.localStorage.getItem(LS_TRIPS_KEY);
+    if (!raw) return INITIAL_TRIPS;
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : INITIAL_TRIPS;
+  } catch {
+    return INITIAL_TRIPS;
+  }
+}
+
+function loadInitialSelectedTripId(trips: Trip[]): string {
+  try {
+    const saved = window.localStorage.getItem(LS_SELECTED_TRIP_KEY);
+    if (saved && trips.some((t) => t.id === saved)) return saved;
+  } catch {
+    // ignore storage errors
+  }
+  return trips[0]?.id ?? '';
+}
+
+function loadInitialUser(): DemoUser {
+  try {
+    const raw = window.localStorage.getItem(LS_USER_KEY);
+    if (!raw) return DEFAULT_DEMO_USER;
+    const parsed = JSON.parse(raw) as DemoUser;
+    if (typeof parsed.signedIn === 'boolean' && typeof parsed.name === 'string') {
+      return parsed;
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return DEFAULT_DEMO_USER;
+}
+
 export function App() {
   const [activePage, setActivePage] = useState<PageId>('home');
-  const [trips, setTrips] = useState<Trip[]>(INITIAL_TRIPS);
-  const [selectedTripId, setSelectedTripId] = useState<string>(INITIAL_TRIPS[0].id);
+  const [trips, setTrips] = useState<Trip[]>(loadInitialTrips);
+  const [selectedTripId, setSelectedTripId] = useState<string>(() =>
+    loadInitialSelectedTripId(loadInitialTrips())
+  );
+  const [demoUser, setDemoUser] = useState<DemoUser>(loadInitialUser);
   const [selectedDayNumber, setSelectedDayNumber] = useState<number>(1);
   const [emptyPreview, setEmptyPreview] = useState<boolean>(false);
 
@@ -38,10 +89,38 @@ export function App() {
   const [prefillDest, setPrefillDest] = useState<Destination | null>(null);
   const [deleteTripTarget, setDeleteTripTarget] = useState<Trip | null>(null);
   const [helpOpen, setHelpOpen] = useState<boolean>(false);
+  const [authModalOpen, setAuthModalOpen] = useState<boolean>(false);
+  const [summaryOpen, setSummaryOpen] = useState<boolean>(false);
+  const [resetConfirmOpen, setResetConfirmOpen] = useState<boolean>(false);
   const [autoOpenAddExpense, setAutoOpenAddExpense] = useState<boolean>(false);
 
   const [toast, setToast] = useState<string | null>(null);
   const toastTimerRef = useRef<number | null>(null);
+
+  // Persist to browser localStorage
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(LS_TRIPS_KEY, JSON.stringify(trips));
+    } catch {
+      // ignore quota errors
+    }
+  }, [trips]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(LS_SELECTED_TRIP_KEY, selectedTripId);
+    } catch {
+      // ignore storage errors
+    }
+  }, [selectedTripId]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(LS_USER_KEY, JSON.stringify(demoUser));
+    } catch {
+      // ignore storage errors
+    }
+  }, [demoUser]);
 
   const showToast = useCallback((msg: string) => {
     if (toastTimerRef.current) {
@@ -78,13 +157,29 @@ export function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const handleResetSampleData = () => {
+    setTrips(INITIAL_TRIPS);
+    setSelectedTripId(INITIAL_TRIPS[0].id);
+    setSelectedDayNumber(1);
+    setEmptyPreview(false);
+    setDemoUser(DEFAULT_DEMO_USER);
+    try {
+      window.localStorage.removeItem(LS_TRIPS_KEY);
+      window.localStorage.removeItem(LS_SELECTED_TRIP_KEY);
+      window.localStorage.removeItem(LS_USER_KEY);
+    } catch {
+      // ignore storage errors
+    }
+    showToast('Sample data restored to the 3 default trips.');
+  };
+
   const handleCreateTrip = (newTrip: Trip) => {
     setTrips((prev) => [newTrip, ...prev]);
     setSelectedTripId(newTrip.id);
     setSelectedDayNumber(1);
     setEmptyPreview(false);
     setActivePage('itinerary');
-    showToast(`Trip "${newTrip.title}" created and selected.`);
+    showToast(`Trip "${newTrip.title}" created and saved locally.`);
   };
 
   const handleDeleteTrip = (tripId: string) => {
@@ -350,9 +445,22 @@ export function App() {
         selectedTripId={activeTrip?.id ?? ''}
         onSelectTrip={handleSelectTrip}
         onOpenHelp={() => setHelpOpen(true)}
+        demoUser={demoUser}
+        emptyPreview={emptyPreview}
+        onOpenAuthModal={() => setAuthModalOpen(true)}
+        onToggleEmptyPreview={() => setEmptyPreview((v) => !v)}
+        onRequestResetData={() => setResetConfirmOpen(true)}
+        onSignOut={() => {
+          setDemoUser({ signedIn: false, name: 'Guest', email: '' });
+          showToast('Signed out of Demo Traveler profile (Guest Mode active).');
+        }}
       />
 
-      <main className="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 py-6 sm:py-8">
+      <main
+        className={`flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 ${
+          summaryOpen ? 'no-print' : ''
+        }`}
+      >
         {activePage === 'home' && (
           <HomePage
             trips={trips}
@@ -374,6 +482,7 @@ export function App() {
               setAutoOpenAddExpense(true);
               handleNavigate('budget');
             }}
+            onOpenTripSummary={() => setSummaryOpen(true)}
           />
         )}
 
@@ -401,6 +510,7 @@ export function App() {
             onMoveActivity={handleMoveActivity}
             onAddDay={handleAddDay}
             onUpdateTripNotes={handleUpdateTripNotes}
+            onOpenTripSummary={() => setSummaryOpen(true)}
           />
         )}
 
@@ -438,10 +548,10 @@ export function App() {
         )}
       </main>
 
-      <footer className="border-t border-slate-200 bg-white">
+      <footer className="no-print border-t border-slate-200 bg-white">
         <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
           <span>
-            RoamLedger · Travel Itinerary &amp; Expense Planner Prototype (Sample Data)
+            RoamLedger · Travel Itinerary &amp; Expense Planner Prototype (Sample Data · Saved in localStorage)
           </span>
           <div className="flex items-center gap-4">
             <button
@@ -501,14 +611,46 @@ export function App() {
         }}
       />
 
-      <HelpGuideModal open={helpOpen} onClose={() => setHelpOpen(false)} />
+      <ConfirmDeleteModal
+        open={resetConfirmOpen}
+        title="Reset Sample Data"
+        message="Restore the 3 default sample trips (Goa, Kyoto & Tokyo, Jaipur) and clear locally saved edits?"
+        confirmLabel="Yes, Reset Data"
+        onCancel={() => setResetConfirmOpen(false)}
+        onConfirm={() => {
+          handleResetSampleData();
+          setResetConfirmOpen(false);
+        }}
+      />
+
+      <DemoAuthModal
+        open={authModalOpen}
+        onClose={() => setAuthModalOpen(false)}
+        onAuthenticate={(user) => {
+          setDemoUser(user);
+          showToast(`Signed in as ${user.name} (Simulated Frontend Auth).`);
+        }}
+      />
+
+      <TripSummaryModal
+        open={summaryOpen}
+        trip={activeTrip}
+        onClose={() => setSummaryOpen(false)}
+        onCopySuccess={() => showToast('Trip summary copied to clipboard.')}
+      />
+
+      <HelpGuideModal
+        open={helpOpen}
+        onClose={() => setHelpOpen(false)}
+        onRequestResetData={() => setResetConfirmOpen(true)}
+      />
 
       {/* Toast Notification */}
       {toast && (
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-5 right-5 z-50 max-w-sm rounded-xl bg-[#0F172A] text-white px-4 py-3 shadow-xl border border-slate-700 flex items-center gap-2.5 text-xs font-medium"
+          className="no-print fixed bottom-5 right-5 z-50 max-w-sm rounded-xl bg-[#0F172A] text-white px-4 py-3 shadow-xl border border-slate-700 flex items-center gap-2.5 text-xs font-medium"
         >
           <CheckCircle2 className="w-4 h-4 text-[#2DD4BF] shrink-0" />
           <span className="flex-1">{toast}</span>

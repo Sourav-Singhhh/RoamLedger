@@ -1,18 +1,23 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Bot,
   CalendarDays,
+  ChevronDown,
   Compass,
   HelpCircle,
   Home,
+  LogIn,
+  LogOut,
   MapPin,
   Menu,
+  RotateCcw,
   Shirt,
   User,
+  UserPlus,
   Wallet,
   X,
 } from 'lucide-react';
-import type { PageId, Trip } from '../types/travel';
+import type { DemoUser, PageId, Trip } from '../types/travel';
 
 interface TopNavProps {
   activePage: PageId;
@@ -21,6 +26,12 @@ interface TopNavProps {
   selectedTripId: string;
   onSelectTrip: (tripId: string) => void;
   onOpenHelp: () => void;
+  demoUser: DemoUser;
+  emptyPreview: boolean;
+  onOpenAuthModal: () => void;
+  onToggleEmptyPreview: () => void;
+  onRequestResetData: () => void;
+  onSignOut: () => void;
 }
 
 const NAV_ITEMS: Array<{
@@ -43,11 +54,36 @@ export const TopNav: React.FC<TopNavProps> = ({
   selectedTripId,
   onSelectTrip,
   onOpenHelp,
+  demoUser,
+  emptyPreview,
+  onOpenAuthModal,
+  onToggleEmptyPreview,
+  onRequestResetData,
+  onSignOut,
 }) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const profileRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (profileRef.current && !profileRef.current.contains(e.target as Node)) {
+        setProfileMenuOpen(false);
+      }
+    };
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setProfileMenuOpen(false);
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleEscape);
+    };
+  }, []);
 
   return (
-    <header className="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200">
+    <header className="no-print sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200">
       <div className="max-w-[1440px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
         {/* Left: Brand Logo */}
         <button
@@ -97,7 +133,7 @@ export const TopNav: React.FC<TopNavProps> = ({
           })}
         </nav>
 
-        {/* Right: Current Trip Selector + Profile/Help */}
+        {/* Right: Current Trip Selector + Help + Interactive Profile Dropdown */}
         <div className="flex items-center gap-2">
           <div className="hidden sm:flex items-center gap-1.5">
             <label
@@ -112,7 +148,7 @@ export const TopNav: React.FC<TopNavProps> = ({
               onChange={(e) => onSelectTrip(e.target.value)}
               disabled={trips.length === 0}
               aria-label="Current active trip"
-              className="max-w-[190px] px-2.5 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-[#0F172A] hover:border-slate-300 cursor-pointer disabled:opacity-50"
+              className="max-w-[180px] px-2.5 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-[#0F172A] hover:border-slate-300 cursor-pointer disabled:opacity-50"
             >
               {trips.length === 0 ? (
                 <option value="">No trips yet</option>
@@ -129,19 +165,113 @@ export const TopNav: React.FC<TopNavProps> = ({
           <button
             type="button"
             onClick={onOpenHelp}
-            title="Prototype Guide & Profile"
+            title="Help & SRS Scope Guide"
+            aria-label="Open Help and SRS Scope Guide"
             className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 cursor-pointer"
           >
             <HelpCircle className="w-4 h-4 text-[#0D9488]" />
-            <span className="hidden md:inline">Guide</span>
+            <span className="hidden md:inline">Help</span>
           </button>
 
-          <div
-            className="hidden sm:flex w-8 h-8 rounded-full bg-teal-50 border border-teal-200 text-[#0D9488] items-center justify-center"
-            title="Traveller Profile (Demo User)"
-            aria-label="Traveller Profile"
-          >
-            <User className="w-4 h-4" />
+          {/* Interactive Profile / Demo Auth Menu */}
+          <div className="relative" ref={profileRef}>
+            <button
+              type="button"
+              onClick={() => setProfileMenuOpen((v) => !v)}
+              aria-expanded={profileMenuOpen}
+              aria-haspopup="menu"
+              aria-label="Profile and Demo Account Menu"
+              className="inline-flex items-center gap-1.5 pl-1.5 pr-2 py-1 rounded-full bg-teal-50 border border-teal-200 text-[#0D9488] hover:bg-teal-100/70 text-xs font-semibold cursor-pointer"
+            >
+              <span className="w-6 h-6 rounded-full bg-[#0D9488] text-white flex items-center justify-center">
+                <User className="w-3.5 h-3.5" />
+              </span>
+              <span className="hidden xl:inline max-w-[100px] truncate text-[#0F172A]">
+                {demoUser.signedIn ? demoUser.name : 'Guest'}
+              </span>
+              <ChevronDown className="w-3.5 h-3.5 text-slate-500" />
+            </button>
+
+            {profileMenuOpen && (
+              <div
+                role="menu"
+                className="absolute right-0 mt-2 w-64 rounded-2xl bg-white border border-slate-200 shadow-xl py-2 z-50 text-xs"
+              >
+                <div className="px-3.5 py-2.5 border-b border-slate-100">
+                  <div className="font-bold text-[#0F172A]">
+                    {demoUser.signedIn ? demoUser.name : 'Guest Mode (Signed Out)'}
+                  </div>
+                  <div className="text-[11px] text-slate-500 truncate">
+                    {demoUser.signedIn
+                      ? demoUser.email
+                      : 'Sign in for simulated demo profile'}
+                  </div>
+                </div>
+
+                <div className="py-1">
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setProfileMenuOpen(false);
+                      onOpenAuthModal();
+                    }}
+                    className="w-full px-3.5 py-2 text-left flex items-center gap-2 text-slate-700 hover:bg-slate-50 font-medium cursor-pointer"
+                  >
+                    <LogIn className="w-3.5 h-3.5 text-[#0D9488]" />
+                    <span>Open Auth Modal (Login / Sign Up)</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setProfileMenuOpen(false);
+                      onToggleEmptyPreview();
+                      onNavigate('home');
+                    }}
+                    className="w-full px-3.5 py-2 text-left flex items-center gap-2 text-slate-700 hover:bg-slate-50 font-medium cursor-pointer"
+                  >
+                    <UserPlus className="w-3.5 h-3.5 text-amber-600" />
+                    <span>
+                      {emptyPreview
+                        ? 'Exit New User (Empty State)'
+                        : 'Switch to New User (Empty State)'}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setProfileMenuOpen(false);
+                      onRequestResetData();
+                    }}
+                    className="w-full px-3.5 py-2 text-left flex items-center gap-2 text-slate-700 hover:bg-slate-50 font-medium cursor-pointer"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5 text-slate-500" />
+                    <span>Reset Sample Data</span>
+                  </button>
+                </div>
+
+                {demoUser.signedIn && (
+                  <div className="pt-1 border-t border-slate-100">
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setProfileMenuOpen(false);
+                        onSignOut();
+                      }}
+                      className="w-full px-3.5 py-2 text-left flex items-center gap-2 text-red-600 hover:bg-red-50 font-semibold cursor-pointer"
+                    >
+                      <LogOut className="w-3.5 h-3.5" />
+                      <span>Sign Out</span>
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
           <button

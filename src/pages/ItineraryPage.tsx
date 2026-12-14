@@ -6,6 +6,7 @@ import {
   ChevronRight,
   Clock,
   Edit2,
+  FileText,
   MapPin,
   Plus,
   Shirt,
@@ -27,6 +28,7 @@ interface ItineraryPageProps {
   onMoveActivity: (tripId: string, dayNum: number, index: number, direction: -1 | 1) => void;
   onAddDay: (tripId: string) => void;
   onUpdateTripNotes: (tripId: string, notes: string) => void;
+  onOpenTripSummary: () => void;
 }
 
 const ACTIVITY_CATEGORIES: ActivityItem['category'][] = [
@@ -48,6 +50,7 @@ export const ItineraryPage: React.FC<ItineraryPageProps> = ({
   onMoveActivity,
   onAddDay,
   onUpdateTripNotes,
+  onOpenTripSummary,
 }) => {
   const [modalOpen, setModalOpen] = useState(false);
   const [editingActivity, setEditingActivity] = useState<ActivityItem | null>(null);
@@ -166,6 +169,14 @@ export const ItineraryPage: React.FC<ItineraryPageProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={onOpenTripSummary}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-[#0F172A] cursor-pointer"
+          >
+            <FileText className="w-4 h-4 text-[#0D9488]" />
+            Trip Summary
+          </button>
           <button
             type="button"
             onClick={() => onNavigate('budget')}
