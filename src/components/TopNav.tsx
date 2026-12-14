@@ -6,14 +6,12 @@ import {
   Compass,
   HelpCircle,
   Home,
-  LogIn,
   LogOut,
   MapPin,
   Menu,
   RotateCcw,
   Shirt,
   User,
-  UserPlus,
   Wallet,
   X,
 } from 'lucide-react';
@@ -27,11 +25,8 @@ interface TopNavProps {
   onSelectTrip: (tripId: string) => void;
   onOpenHelp: () => void;
   demoUser: DemoUser;
-  emptyPreview: boolean;
-  onOpenAuthModal: () => void;
-  onToggleEmptyPreview: () => void;
   onRequestResetData: () => void;
-  onSignOut: () => void;
+  onLogOut: () => void;
 }
 
 const NAV_ITEMS: Array<{
@@ -55,11 +50,8 @@ export const TopNav: React.FC<TopNavProps> = ({
   onSelectTrip,
   onOpenHelp,
   demoUser,
-  emptyPreview,
-  onOpenAuthModal,
-  onToggleEmptyPreview,
   onRequestResetData,
-  onSignOut,
+  onLogOut,
 }) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
@@ -133,7 +125,7 @@ export const TopNav: React.FC<TopNavProps> = ({
           })}
         </nav>
 
-        {/* Right: Current Trip Selector + Help + Interactive Profile Dropdown */}
+        {/* Right: Current Trip Selector + Help + Clean User Menu */}
         <div className="flex items-center gap-2">
           <div className="hidden sm:flex items-center gap-1.5">
             <label
@@ -173,21 +165,21 @@ export const TopNav: React.FC<TopNavProps> = ({
             <span className="hidden md:inline">Help</span>
           </button>
 
-          {/* Interactive Profile / Demo Auth Menu */}
+          {/* Clean User Account Dropdown */}
           <div className="relative" ref={profileRef}>
             <button
               type="button"
               onClick={() => setProfileMenuOpen((v) => !v)}
               aria-expanded={profileMenuOpen}
               aria-haspopup="menu"
-              aria-label="Profile and Demo Account Menu"
-              className="inline-flex items-center gap-1.5 pl-1.5 pr-2 py-1 rounded-full bg-teal-50 border border-teal-200 text-[#0D9488] hover:bg-teal-100/70 text-xs font-semibold cursor-pointer"
+              aria-label="User account menu"
+              className="inline-flex items-center gap-1.5 pl-1.5 pr-2.5 py-1 rounded-full bg-teal-50 border border-teal-200 text-[#0D9488] hover:bg-teal-100/70 text-xs font-semibold cursor-pointer"
             >
               <span className="w-6 h-6 rounded-full bg-[#0D9488] text-white flex items-center justify-center">
                 <User className="w-3.5 h-3.5" />
               </span>
-              <span className="hidden xl:inline max-w-[100px] truncate text-[#0F172A]">
-                {demoUser.signedIn ? demoUser.name : 'Guest'}
+              <span className="hidden xl:inline max-w-[110px] truncate text-[#0F172A]">
+                {demoUser.name}
               </span>
               <ChevronDown className="w-3.5 h-3.5 text-slate-500" />
             </button>
@@ -195,16 +187,14 @@ export const TopNav: React.FC<TopNavProps> = ({
             {profileMenuOpen && (
               <div
                 role="menu"
-                className="absolute right-0 mt-2 w-64 rounded-2xl bg-white border border-slate-200 shadow-xl py-2 z-50 text-xs"
+                className="absolute right-0 mt-2 w-60 rounded-2xl bg-white border border-slate-200 shadow-xl py-2 z-50 text-xs"
               >
-                <div className="px-3.5 py-2.5 border-b border-slate-100">
-                  <div className="font-bold text-[#0F172A]">
-                    {demoUser.signedIn ? demoUser.name : 'Guest Mode (Signed Out)'}
+                <div className="px-4 py-2.5 border-b border-slate-100">
+                  <div className="font-bold text-[#0F172A] truncate">
+                    {demoUser.name}
                   </div>
                   <div className="text-[11px] text-slate-500 truncate">
-                    {demoUser.signedIn
-                      ? demoUser.email
-                      : 'Sign in for simulated demo profile'}
+                    {demoUser.email}
                   </div>
                 </div>
 
@@ -214,62 +204,29 @@ export const TopNav: React.FC<TopNavProps> = ({
                     role="menuitem"
                     onClick={() => {
                       setProfileMenuOpen(false);
-                      onOpenAuthModal();
-                    }}
-                    className="w-full px-3.5 py-2 text-left flex items-center gap-2 text-slate-700 hover:bg-slate-50 font-medium cursor-pointer"
-                  >
-                    <LogIn className="w-3.5 h-3.5 text-[#0D9488]" />
-                    <span>Open Auth Modal (Login / Sign Up)</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setProfileMenuOpen(false);
-                      onToggleEmptyPreview();
-                      onNavigate('home');
-                    }}
-                    className="w-full px-3.5 py-2 text-left flex items-center gap-2 text-slate-700 hover:bg-slate-50 font-medium cursor-pointer"
-                  >
-                    <UserPlus className="w-3.5 h-3.5 text-amber-600" />
-                    <span>
-                      {emptyPreview
-                        ? 'Exit New User (Empty State)'
-                        : 'Switch to New User (Empty State)'}
-                    </span>
-                  </button>
-
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setProfileMenuOpen(false);
                       onRequestResetData();
                     }}
-                    className="w-full px-3.5 py-2 text-left flex items-center gap-2 text-slate-700 hover:bg-slate-50 font-medium cursor-pointer"
+                    className="w-full px-4 py-2 text-left flex items-center gap-2 text-slate-700 hover:bg-slate-50 font-medium cursor-pointer"
                   >
                     <RotateCcw className="w-3.5 h-3.5 text-slate-500" />
-                    <span>Reset Sample Data</span>
+                    <span>Reset Demo Trips</span>
                   </button>
                 </div>
 
-                {demoUser.signedIn && (
-                  <div className="pt-1 border-t border-slate-100">
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => {
-                        setProfileMenuOpen(false);
-                        onSignOut();
-                      }}
-                      className="w-full px-3.5 py-2 text-left flex items-center gap-2 text-red-600 hover:bg-red-50 font-semibold cursor-pointer"
-                    >
-                      <LogOut className="w-3.5 h-3.5" />
-                      <span>Sign Out</span>
-                    </button>
-                  </div>
-                )}
+                <div className="pt-1 border-t border-slate-100">
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setProfileMenuOpen(false);
+                      onLogOut();
+                    }}
+                    className="w-full px-4 py-2 text-left flex items-center gap-2 text-red-600 hover:bg-red-50 font-semibold cursor-pointer"
+                  >
+                    <LogOut className="w-3.5 h-3.5" />
+                    <span>Log Out</span>
+                  </button>
+                </div>
               </div>
             )}
           </div>

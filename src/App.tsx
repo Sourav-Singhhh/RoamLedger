@@ -17,10 +17,10 @@ import { TopNav } from './components/TopNav';
 import {
   ConfirmDeleteModal,
   CreateTripModal,
-  DemoAuthModal,
   HelpGuideModal,
 } from './components/SharedModals';
 import { TripSummaryModal } from './components/TripSummaryModal';
+import { AuthPage } from './pages/AuthPage';
 import { HomePage } from './pages/HomePage';
 import { DestinationsPage } from './pages/DestinationsPage';
 import { ItineraryPage } from './pages/ItineraryPage';
@@ -32,10 +32,10 @@ const LS_TRIPS_KEY = 'roamledger_trips_v1';
 const LS_SELECTED_TRIP_KEY = 'roamledger_selected_trip_v1';
 const LS_USER_KEY = 'roamledger_user_v1';
 
-const DEFAULT_DEMO_USER: DemoUser = {
-  signedIn: true,
-  name: 'Demo Traveler',
-  email: 'demo@roamledger.app',
+const LOGGED_OUT_USER: DemoUser = {
+  signedIn: false,
+  name: '',
+  email: '',
 };
 
 function loadInitialTrips(): Trip[] {
@@ -62,7 +62,7 @@ function loadInitialSelectedTripId(trips: Trip[]): string {
 function loadInitialUser(): DemoUser {
   try {
     const raw = window.localStorage.getItem(LS_USER_KEY);
-    if (!raw) return DEFAULT_DEMO_USER;
+    if (!raw) return LOGGED_OUT_USER;
     const parsed = JSON.parse(raw) as DemoUser;
     if (typeof parsed.signedIn === 'boolean' && typeof parsed.name === 'string') {
       return parsed;
@@ -70,7 +70,7 @@ function loadInitialUser(): DemoUser {
   } catch {
     // ignore storage errors
   }
-  return DEFAULT_DEMO_USER;
+  return LOGGED_OUT_USER;
 }
 
 export function App() {
@@ -89,7 +89,6 @@ export function App() {
   const [prefillDest, setPrefillDest] = useState<Destination | null>(null);
   const [deleteTripTarget, setDeleteTripTarget] = useState<Trip | null>(null);
   const [helpOpen, setHelpOpen] = useState<boolean>(false);
-  const [authModalOpen, setAuthModalOpen] = useState<boolean>(false);
   const [summaryOpen, setSummaryOpen] = useState<boolean>(false);
   const [resetConfirmOpen, setResetConfirmOpen] = useState<boolean>(false);
   const [autoOpenAddExpense, setAutoOpenAddExpense] = useState<boolean>(false);
@@ -157,20 +156,18 @@ export function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleResetSampleData = () => {
+  const handleResetDemoTrips = () => {
     setTrips(INITIAL_TRIPS);
     setSelectedTripId(INITIAL_TRIPS[0].id);
     setSelectedDayNumber(1);
     setEmptyPreview(false);
-    setDemoUser(DEFAULT_DEMO_USER);
     try {
       window.localStorage.removeItem(LS_TRIPS_KEY);
       window.localStorage.removeItem(LS_SELECTED_TRIP_KEY);
-      window.localStorage.removeItem(LS_USER_KEY);
     } catch {
       // ignore storage errors
     }
-    showToast('Sample data restored to the 3 default trips.');
+    showToast('Demo trips restored to default.');
   };
 
   const handleCreateTrip = (newTrip: Trip) => {
@@ -179,7 +176,7 @@ export function App() {
     setSelectedDayNumber(1);
     setEmptyPreview(false);
     setActivePage('itinerary');
-    showToast(`Trip "${newTrip.title}" created and saved locally.`);
+    showToast(`Trip "${newTrip.title}" created and saved.`);
   };
 
   const handleDeleteTrip = (tripId: string) => {
@@ -436,6 +433,19 @@ export function App() {
     showToast(`Added "${label}" to ${group}.`);
   };
 
+  // Full-Screen Login / Sign Up Entry Screen when logged out
+  if (!demoUser.signedIn) {
+    return (
+      <AuthPage
+        onLogin={(user) => {
+          setDemoUser(user);
+          setActivePage('home');
+          showToast(`Welcome, ${user.name}!`);
+        }}
+      />
+    );
+  }
+
   return (
     <div className="min-h-screen flex flex-col bg-[#F8FAFC] text-[#0F172A]">
       <TopNav
@@ -446,13 +456,12 @@ export function App() {
         onSelectTrip={handleSelectTrip}
         onOpenHelp={() => setHelpOpen(true)}
         demoUser={demoUser}
-        emptyPreview={emptyPreview}
-        onOpenAuthModal={() => setAuthModalOpen(true)}
-        onToggleEmptyPreview={() => setEmptyPreview((v) => !v)}
         onRequestResetData={() => setResetConfirmOpen(true)}
-        onSignOut={() => {
-          setDemoUser({ signedIn: false, name: 'Guest', email: '' });
-          showToast('Signed out of Demo Traveler profile (Guest Mode active).');
+        onLogOut={() => {
+          setDemoUser(LOGGED_OUT_USER);
+          setSummaryOpen(false);
+          setHelpOpen(false);
+          setCreateTripOpen(false);
         }}
       />
 
@@ -551,7 +560,7 @@ export function App() {
       <footer className="no-print border-t border-slate-200 bg-white">
         <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
           <span>
-            RoamLedger · Travel Itinerary &amp; Expense Planner Prototype (Sample Data · Saved in localStorage)
+            RoamLedger · Travel Itinerary &amp; Expense Planner
           </span>
           <div className="flex items-center gap-4">
             <button
@@ -613,22 +622,13 @@ export function App() {
 
       <ConfirmDeleteModal
         open={resetConfirmOpen}
-        title="Reset Sample Data"
-        message="Restore the 3 default sample trips (Goa, Kyoto & Tokyo, Jaipur) and clear locally saved edits?"
-        confirmLabel="Yes, Reset Data"
+        title="Reset Demo Trips"
+        message="Restore the 3 default trips (Goa, Kyoto & Tokyo, Jaipur) and clear locally saved trip edits?"
+        confirmLabel="Yes, Reset Trips"
         onCancel={() => setResetConfirmOpen(false)}
         onConfirm={() => {
-          handleResetSampleData();
+          handleResetDemoTrips();
           setResetConfirmOpen(false);
-        }}
-      />
-
-      <DemoAuthModal
-        open={authModalOpen}
-        onClose={() => setAuthModalOpen(false)}
-        onAuthenticate={(user) => {
-          setDemoUser(user);
-          showToast(`Signed in as ${user.name} (Simulated Frontend Auth).`);
         }}
       />
 
